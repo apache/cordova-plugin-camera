@@ -54,10 +54,6 @@ jobs:
     strategy:
       matrix:
         versions:
-          - os-version: macos-14
-            ios-version: 17.x
-            xcode-version: 15.x
-
           - os-version: macos-15
             ios-version: 18.x
             xcode-version: 16.x
