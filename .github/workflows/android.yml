@@ -23,12 +23,16 @@ on:
       - '**.md'
       - 'LICENSE'
       - '.eslint*'
+      - 'src/browser/**'
+      - 'src/ios/**'
 
   pull_request:
     paths-ignore:
       - '**.md'
       - 'LICENSE'
       - '.eslint*'
+      - 'src/browser/**'
+      - 'src/ios/**'
 
 permissions:
   contents: read
