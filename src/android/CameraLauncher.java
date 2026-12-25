@@ -533,10 +533,25 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
             throw new IOException("Unable to open result source.");
         }
 
-        byte[] sourceData = readData(input);
+        boolean keepOriginal = destType == FILE_URI && this.targetHeight == -1 &&
+                this.targetWidth == -1 && this.mQuality == 100 && !this.correctOrientation;
+        byte[] sourceData = null;
+        try (InputStream source = input) {
+            if (keepOriginal) {
+                // Check the header before copying the file or saving it to the album.
+                // The copy opens its own stream, so no full image buffer is needed.
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeStream(source, null, bounds);
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    failPicture("Unable to read captured image.");
+                    return;
+                }
+            } else {
+                sourceData = readData(source);
+            }
 
-        try {
-            if (this.encodingType == JPEG) {
+            if (!keepOriginal && this.encodingType == JPEG) {
                 try {
                     //We don't support PNG, so let's not pretend we do
                     exif.createInFile(new ByteArrayInputStream(sourceData));
@@ -573,9 +588,13 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
             if (destType == DATA_URL) {
                 bitmap = getScaledAndRotatedBitmap(sourceData, mimeType);
 
-                if (bitmap == null) {
-                    // Try to get the bitmap from intent.
-                    bitmap = (Bitmap) intent.getExtras().get("data");
+                if (bitmap == null && intent != null) {
+                    // Some cameras return only a thumbnail, others return no intent.
+                    Bundle extras = intent.getExtras();
+                    Object thumbnail = extras == null ? null : extras.get("data");
+                    if (thumbnail instanceof Bitmap) {
+                        bitmap = (Bitmap) thumbnail;
+                    }
                 }
 
                 // Double-check the bitmap.
@@ -590,9 +609,7 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
 
             // If sending filename back
             else if (destType == FILE_URI) {
-                // If all this is true we shouldn't compress the image.
-                if (this.targetHeight == -1 && this.targetWidth == -1 && this.mQuality == 100 &&
-                    !this.correctOrientation) {
+                if (keepOriginal) {
 
                     // If we saved the uncompressed photo to the album, we can just
                     // return the URI we already created
@@ -648,12 +665,6 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
             }
 
             this.cleanup(this.imageUri, galleryUri, bitmap);
-            bitmap = null;
-            input.close();
-        }
-        catch (Exception e) {
-            input.close();
-            throw e;
         }
     }
 
@@ -1069,7 +1080,7 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
         BitmapFactory.decodeStream(new ByteArrayInputStream(data), null, options);
 
         //CB-2292: WTF? Why is the width null?
-        if (options.outWidth == 0 || options.outHeight == 0) {
+        if (options.outWidth <= 0 || options.outHeight <= 0) {
             return null;
         }
 
