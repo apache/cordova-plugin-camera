@@ -135,7 +135,6 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
     private Uri croppedUri;
     private String croppedFilePath;
     private ExifHelper exifData;            // Exif data from source
-    private String applicationId;
 
 
     /**
@@ -147,9 +146,6 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
      * @return                  A PluginResult object with a status and message.
      */
     public boolean execute(String action, JSONArray args, CallbackContext callbackContext) throws JSONException {
-        this.applicationId = cordova.getContext().getPackageName();
-        this.applicationId = preferences.getString("applicationId", this.applicationId);
-
         if (action.equals(TAKE_PICTURE_ACTION)) {
             this.callbackContext = callbackContext;
             this.srcType = CAMERA;
@@ -336,6 +332,7 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
 
         // Specify file so that large image is captured and returned
         File photo = createCaptureFile(encodingType);
+        String applicationId = preferences.getString("applicationId", cordova.getContext().getPackageName());
         this.imageUri = FileProvider.getUriForFile(
             cordova.getActivity(),
             applicationId + ".cordova.plugin.camera.provider",
@@ -915,10 +912,7 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
             if (resultCode == Activity.RESULT_OK) {
                 try {
                     if (this.allowEdit) {
-                        Uri tmpFile = FileProvider.getUriForFile(cordova.getActivity(),
-                        applicationId + ".cordova.plugin.camera.provider",
-                        createCaptureFile(this.encodingType));
-                        performCrop(tmpFile, destType, intent);
+                        performCrop(this.imageUri, destType, intent);
                     } else {
                         this.processResultFromCamera(destType, intent);
                     }
@@ -1322,7 +1316,7 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
         state.putBoolean("saveToPhotoAlbum", this.saveToPhotoAlbum);
 
         if (this.croppedUri != null) {
-            state.putString(CROPPED_URI_KEY, this.croppedFilePath);
+            state.putString(CROPPED_URI_KEY, this.croppedUri.toString());
         }
 
         if (this.imageUri != null) {
@@ -1346,6 +1340,7 @@ public class CameraLauncher extends CordovaPlugin implements MediaScannerConnect
 
         if (state.containsKey(CROPPED_URI_KEY)) {
             this.croppedUri = Uri.parse(state.getString(CROPPED_URI_KEY));
+            this.croppedFilePath = this.croppedUri.getPath();
         }
 
         if (state.containsKey(IMAGE_URI_KEY)) {
