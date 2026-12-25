@@ -19,12 +19,17 @@ name: iOS Testsuite
 
 on:
   push:
+    branches:
+      - 'master'
+      - '[0-9]+.[0-9]+.x'
     paths-ignore:
       - '**.md'
       - 'LICENSE'
       - '.eslint*'
 
   pull_request:
+    branches:
+      - '*'
     paths-ignore:
       - '**.md'
       - 'LICENSE'
@@ -54,10 +59,6 @@ jobs:
     strategy:
       matrix:
         versions:
-          - os-version: macos-14
-            ios-version: 17.x
-            xcode-version: 15.x
-
           - os-version: macos-15
             ios-version: 18.x
             xcode-version: 16.x
@@ -66,21 +67,24 @@ jobs:
             ios-version: 26.x
             xcode-version: 26.x
 
+          # Add once ios-deploy is updated or removed from cordova-ios
+          # - os-version: xcode-27
+          #   ios-version: 27.x
+          #   xcode-version: 27.x
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.node-version }}
 
       - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
-        env:
-          xcode-version: ${{ matrix.versions.xcode-version == '' && env.default_xcode-version || matrix.versions.xcode-version }}
         with:
-          xcode-version: ${{ env.xcode-version }}
+          xcode-version: ${{ matrix.versions.xcode-version == '' && env.default_xcode-version || matrix.versions.xcode-version }}
 
       - name: Run Environment Information
         run: |
@@ -103,4 +107,4 @@ jobs:
           # Generally, this should automatically work for cordova-paramedic & plugins. If the path is unique, this can be manually changed.
           test_plugin_path: ${{ endswith(env.repo, '/cordova-paramedic') && './spec/testable-plugin/' || './' }}
           paramedic: ${{ endswith(env.repo, '/cordova-paramedic') && 'node main.js' || 'cordova-paramedic' }}
-        run: ${{ env.paramedic }} --config ./pr/local/${{ env.test_config }} --plugin ${{ env.test_plugin_path }}
+        run: $paramedic --config ./pr/local/$test_config --plugin $test_plugin_path
